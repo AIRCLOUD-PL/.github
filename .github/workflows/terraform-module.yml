@@ -94,10 +94,15 @@ jobs:
       - name: tflint (core ruleset, report only)
         continue-on-error: true
         run: |
-          tflint --config=.github-shared/.tflint.hcl --recursive --force \
+          # Ścieżka do config MUSI być absolutna: w --recursive tflint zmienia
+          # katalog pracy per podkatalog (np. examples/*), a względna ścieżka
+          # configu psuje się tam (config load error -> SARIF z ruleIndex
+          # poza zakresem -> GitHub odrzuca cały upload). Sprawdzone lokalnie.
+          tflint --config="$GITHUB_WORKSPACE/.github-shared/.tflint.hcl" --recursive --force \
             --format=sarif > tflint.sarif
       - name: Upload tflint results
         if: always() && hashFiles('tflint.sarif') != ''
+        continue-on-error: true
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: tflint.sarif
