@@ -5,8 +5,8 @@
 #       uses: AIRCLOUD-PL/.github/.github/workflows/terraform-module.yml@main
 #
 # Bramki blokujące: terraform fmt, init (bez backendu), validate na dwóch wersjach Terraform.
-# Skany bezpieczeństwa (Trivy config, Checkov) raportują do zakładki Security (SARIF),
-# ale nie blokują — wyniki przegląda człowiek (Maker-Checker).
+# Skany bezpieczeństwa (Trivy config, Checkov) i lint (tflint, core ruleset) raportują
+# do zakładki Security (SARIF), ale nie blokują — wyniki przegląda człowiek (Maker-Checker).
 name: Terraform module
 
 on:
@@ -72,3 +72,33 @@ jobs:
         with:
           sarif_file: checkov-out/results_sarif.sarif
           category: checkov
+
+  lint:
+    name: Lint (tflint, report only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      # Konfiguracja .tflint.hcl mieszka tylko w AIRCLOUD-PL/.github (jedno źródło
+      # prawdy) — ten checkout dociąga ją bez kopiowania do każdego modułu.
+      - uses: actions/checkout@v4
+        with:
+          repository: AIRCLOUD-PL/.github
+          path: .github-shared
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.58.0
+      - name: tflint (core ruleset, report only)
+        continue-on-error: true
+        run: |
+          tflint --config=.github-shared/.tflint.hcl --recursive --force \
+            --format=sarif > tflint.sarif
+      - name: Upload tflint results
+        if: always() && hashFiles('tflint.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: tflint.sarif
+          category: tflint
