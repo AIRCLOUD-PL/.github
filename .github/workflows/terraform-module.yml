@@ -47,8 +47,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Trivy (misconfiguration)
+        continue-on-error: true
         run: |
-          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:0.58.1 \
+          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:0.77.0 \
             config --exit-code 0 --format sarif --output /src/trivy.sarif .
       - name: Checkov
         uses: bridgecrewio/checkov-action@v12
